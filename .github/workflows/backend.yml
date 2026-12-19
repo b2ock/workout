@@ -1,0 +1,42 @@
+name: Sync Crux backend
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend.yml'
+permissions:
+  contents: read
+concurrency:
+  group: crux-backend
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install clasp
+        run: npm install -g @google/clasp@3
+      - name: Push backend
+        working-directory: backend
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          DEPLOYMENT_ID: ${{ vars.CRUX_DEPLOYMENT_ID }}
+        run: |
+          set -eu
+          test -n "$CLASPRC_JSON" || { echo 'Missing CLASPRC_JSON secret'; exit 1; }
+          umask 077
+          trap 'rm -f "$HOME/.clasprc.json"' EXIT
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          unset CLASPRC_JSON
+          clasp show-file-status
+          clasp push --force
+          if [ -n "$DEPLOYMENT_ID" ]; then
+            clasp update-deployment "$DEPLOYMENT_ID" --description "Crux backend update"
+          else
+            echo 'Source synced. Initial web app deployment still required.'
+          fi
