@@ -4,11 +4,11 @@
   "start_url": "/workout/",
   "scope": "/workout/",
   "display": "standalone",
-  "background_color": "#29251e",
-  "theme_color": "#29251e",
+  "background_color": "#111213",
+  "theme_color": "#111213",
   "icons": [
     {
-      "src": "crux-icon.svg",
+      "src": "crux-icon.svg?v=2",
       "type": "image/svg+xml",
       "sizes": "any",
       "purpose": "any"
