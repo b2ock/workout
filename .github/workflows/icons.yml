@@ -1,0 +1,38 @@
+name: Generate Crux icons
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/icons.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  icons:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate opaque PNG icons
+        run: |
+          python -m pip install Pillow
+          python - <<'PY'
+          from PIL import Image, ImageDraw, ImageFont
+          font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 132)
+          im = Image.new('RGB', (512, 512), '#111213')
+          d = ImageDraw.Draw(im)
+          word = 'crux'
+          dot = '.'
+          width = d.textlength(word + dot, font=font)
+          x = (512-width)/2
+          box = d.textbbox((0,0), word+dot,font=font)
+          y = 256-(box[1]+box[3])/2
+          d.text((x,y),word,font=font,fill='#f3f5f2')
+          d.text((x+d.textlength(word,font=font),y),dot,font=font,fill='#d4f76d')
+          for size in (180,192,512):
+              im.resize((size,size),Image.Resampling.LANCZOS).save(f'crux-icon-{size}.png')
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add crux-icon-*.png
+          git diff --cached --quiet || git commit -m "Generate Crux PNG app icons"
+          git push
