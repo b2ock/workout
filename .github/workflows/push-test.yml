@@ -1,0 +1,30 @@
+name: Crux push test
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund web-push@3.6.7
+      - name: Send test notification
+        env:
+          CRUX_PUSH: ${{ secrets.CRUX_PUSH }}
+        run: |
+          node <<'NODE'
+          const webpush = require('web-push');
+          (async()=>{
+            if(!process.env.CRUX_PUSH) throw new Error('Missing CRUX_PUSH repository secret');
+            const config=JSON.parse(process.env.CRUX_PUSH);
+            const endpoint=new URL(config.subscription.endpoint);
+            if(endpoint.protocol!=='https:' || !endpoint.hostname.endsWith('.push.apple.com')) throw new Error('Expected Apple Web Push endpoint');
+            webpush.setVapidDetails('https://b2ock.github.io/workout/',config.publicKey,config.privateKey);
+            await webpush.sendNotification(config.subscription,JSON.stringify({title:'Crux',body:'Native push is working!'}),{TTL:300,urgency:'normal'});
+            console.log('Push accepted by Apple. Confirm receipt on iPhone.');
+          })().catch(e=>{console.error('Push failed: '+(e.statusCode||e.name));process.exitCode=1});
+          NODE
