@@ -1,6 +1,6 @@
 const SHEET_ID="1a-ZnExkpPkUmD5mp_oDjUeQ8JZmlO75_dLb6b6iSFlY";
 function json(data){return ContentService.createTextOutput(JSON.stringify(data)).setMimeType(ContentService.MimeType.JSON);}
-function doGet(){return json({app:"Crux",status:"online",version:"1.2"});}
+function doGet(){return json({app:"Crux",status:"online",version:"1.3"});}
 function setup(){const p=PropertiesService.getScriptProperties();if(!p.getProperty("API_KEY"))p.setProperty("API_KEY",Utilities.getUuid()+Utilities.getUuid());}
 function rows(db,name){const a=db.getSheetByName(name).getDataRange().getValues(),h=a.shift();return a.filter(r=>r[0]!=="").map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]])));}
 function clean(v){return typeof v==="string"&&/^[=+\-@]/.test(v)?"'"+v:v;}
@@ -8,6 +8,8 @@ function append(db,name,records){const s=db.getSheetByName(name),h=s.getRange(1,
 function doPost(e){let lock;try{const b=JSON.parse(e.postData.contents),k=PropertiesService.getScriptProperties().getProperty("API_KEY");if(!k||b.key!==k)return json({success:false,error:"Unauthorized"});const db=SpreadsheetApp.openById(SHEET_ID),allowed=["Workouts","Exercises","Strength Logs","Climbing Logs","Recovery Logs","Hangboard Logs","Timer Presets","Progression"];
 if(b.action==="read"&&allowed.includes(b.sheet))return json({success:true,records:rows(db,b.sheet)});
 if(b.action==="snapshot")return json({success:true,tables:Object.fromEntries(allowed.map(n=>[n,rows(db,n)]))});
+if(b.action==="notification_config"){const settings=Object.fromEntries(rows(db,"Settings").filter(r=>/^notification_/.test(String(r.key))).map(r=>[String(r.key),String(r.value)]));return json({success:true,settings});}
+if(b.action==="notification_claim"){const id=String(b.id||"");if(!/^[a-z0-9:_-]{1,180}$/i.test(id))throw Error("Invalid reminder ID");lock=LockService.getScriptLock();lock.waitLock(10000);const props=PropertiesService.getScriptProperties(),key="REMINDER_"+id,now=Date.now();if(props.getProperty(key))return json({success:true,claimed:false});const all=props.getProperties();for(const k of Object.keys(all))if(k.startsWith("REMINDER_")&&Number(all[k])<now-45*86400000)props.deleteProperty(k);props.setProperty(key,String(now));return json({success:true,claimed:true});}
 if(b.action!=="log")return json({success:false,error:"Invalid action"});
 const l=b.log;if(!l||typeof l.id!=="string"||!/^[a-zA-Z0-9-]{1,80}$/.test(l.id)||!Number.isFinite(Date.parse(l.date)))throw Error("Invalid log");
 const base={workout_id:l.workout_id||"",timestamp:new Date(l.date).toISOString(),source:"app"},n=(v,min,max)=>{if(typeof v!=="number"||!Number.isFinite(v)||v<min||v>max)throw Error("Invalid number");return v;},str=v=>String(v??"").slice(0,4000);
